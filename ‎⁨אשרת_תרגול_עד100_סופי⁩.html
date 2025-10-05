@@ -1,0 +1,217 @@
+
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>אשרת – תרגול כפל וחילוק עד 100</title>
+  <style>
+    body{font-family: system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial; margin:0; background:#fafafa; color:#111;}
+    header{position:sticky; top:0; padding:12px 16px; backdrop-filter:blur(6px); background:#ffffffcc; border-bottom:2px solid #ff9a5c;}
+    h1{font-size:1.2rem; margin:0;}
+    .wrap{max-width:980px; margin:0 auto; padding:16px;}
+    .legend{font-size:.9rem; color:#555;}
+    .tabs{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:12px 0 16px;}
+    .tab-btn{border:1px solid #ddd; background:#fff; padding:8px 12px; border-radius:10px; cursor:pointer; font-weight:600;}
+    .panel{display:none; background:#fff; border:1px solid #eee; border-radius:12px; padding:16px; box-shadow:0 1px 2px rgba(0,0,0,.04);}
+    .panel.active{display:block;}
+    .section-label{font-weight:800; margin:8px 0; color:#333;}
+    .prob{display:grid; grid-template-columns: 1fr 120px; align-items:center; gap:8px; padding:8px 0; border-bottom:1px dashed #eee;}
+    .eq{font-size:1.05rem; direction:ltr; text-align:left; unicode-bidi:plaintext;}
+    .num{opacity:.8; margin-inline-end:8px; font-weight:600;}
+    input[type="number"]{width:110px; padding:6px 8px; border:1px solid #ddd; border-radius:8px; font-size:1rem; direction:ltr; text-align:left;}
+    .btn{padding:8px 12px; border-radius:10px; border:1px solid #ccc; background:#fff; cursor:pointer; font-weight:600;}
+    .row-actions{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px;}
+    .score{font-weight:800;}
+    .progress{background:#fff; border:1px solid #eee; border-radius:12px; padding:12px; box-shadow:0 1px 2px rgba(0,0,0,.04);}
+    table{width:100%; border-collapse:collapse; font-size:.95rem;}
+    th,td{border-bottom:1px solid #f0f0f0; padding:8px; text-align:center;}
+    th{background:#fafafa;}
+    .greet{background: #ff9a5c1A; border:1px solid #ff9a5c; padding:12px; border-radius:12px; margin:12px 0;}
+    .btn.primary{background:#ff9a5c; border-color:#ff9a5c; color:#fff;}
+    .tag.theme{background: #ff9a5c1A; border:1px solid #ff9a5c; display:inline-block; padding:2px 8px; border-radius:999px;}
+  </style>
+</head>
+<body>
+<header>
+  <h1>אשרת – תרגול שבועי: 10× ואז 10÷ (עד 100)</h1>
+  <div class="legend">בדיקה רק בסוף • טיימר • שמירה מקומית • CSV • סיכום מהיר • סה״כ כבשים</div>
+</header>
+<div class="wrap">
+  <section class="greet">
+    <h2>שלום אשרת! 👋</h2>
+    <p>20 תרגילים ביום עד 100: <b>10 כפל</b> ואז <b>10 חילוק</b> תואמים.</p>
+    <p>הפעל/י טיימר, פתר/י הכול, ואז לחצו <b>„בדוק הכול”</b>. נשמור אוטומטית תוצאה וזמן.</p>
+    <p>מדליות כבשים: 🐑 על 80%+, 🐑🐑 על 100%.</p>
+  </section>
+
+  <div class="tabs" id="tabs"></div>
+  <div id="panels"></div>
+
+  <div class="progress" style="margin-top:16px;">
+    <h3>התקדמות שבועית <span id="sheepTotal" class="tag theme" style="margin-inline-start:8px;">סה״כ 🐑: 0</span></h3>
+    <table id="progTable">
+      <thead><tr><th>יום</th><th>זמן בדיקה</th><th>נכון</th><th>מתוך</th><th>אחוז</th><th>זמן (דק:שנ)</th><th>כבשים</th></tr></thead>
+      <tbody></tbody>
+      <tfoot><tr><th colspan="2">סה״כ</th><th id="sumCorrect">0</th><th id="sumTotal">0</th><th id="sumPct">0%</th><th id="sumTime">00:00</th><th id="sumSheep">0</th></tr></tfoot>
+    </table>
+    <div class="row-actions" style="margin-top:10px;">
+      <button class="btn" id="exportCsv">ייצוא CSV</button>
+      <button class="btn" id="copySummary">העתק סיכום לשיתוף</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE = "math_prog_אשרת".replace(/\s+/g,'_');
+const SHEEPTOTAL = "math_sheep_אשרת".replace(/\s+/g,'_');
+
+const DAYS = [
+  {{title:"יום ראשון"}},{{title:"יום שני"}},{{title:"יום שלישי"}},
+  {{title:"יום רביעי"}},{{title:"יום חמישי"}},{{title:"יום שישי"}},{{title:"יום שבת"}}
+];
+{PAIRS_JS}
+function mul(a,b){{return {{type:'mul', a:a, b:b, text:`${{a}} × ${{b}} = `, ans:a*b}}}}
+function div(prod,by){{return {{type:'div', text:`${{prod}} ÷ ${{by}} = `, ans:prod/by}}}}
+const WEEK = PAIRS.map(day=>{{ const m=day.map(([a,b])=>mul(a,b)); const d=day.map(([a,b],i)=>div(a*b,(i%2?b:a))); return [...m,...d]; }});
+
+function load(){{ try{{return JSON.parse(localStorage.getItem(STORAGE))||[]}}catch(e){{return[]}}}}
+function save(data){{ localStorage.setItem(STORAGE, JSON.stringify(data)); }}
+function loadSheep(){{ try{{return Number(localStorage.getItem(SHEEPTOTAL))||0}}catch(e){{return 0}}}}
+function saveSheep(n){{ localStorage.setItem(SHEEPTOTAL, String(n)); }}
+
+const tabs = document.getElementById('tabs');
+const panels = document.getElementById('panels');
+const sheepTotalEl = document.getElementById('sheepTotal');
+
+// timers per day
+const timers = Array(7).fill(0);
+let interval = null;
+function fmt(sec){{ const m=Math.floor(sec/60), s=sec%60; return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'); }}
+
+WEEK.forEach((probs, i)=>{{
+  const btn=document.createElement('button');
+  btn.className='tab-btn'+(i===0?' active':'');
+  btn.textContent=DAYS[i].title;
+  btn.addEventListener('click',()=>activate(i));
+  tabs.appendChild(btn);
+
+  const panel=document.createElement('div');
+  panel.className='panel'+(i===0?' active':'');
+
+  const h2=document.createElement('h2'); h2.textContent=DAYS[i].title; panel.appendChild(h2);
+
+  const mulLabel=document.createElement('div'); mulLabel.className='section-label'; mulLabel.textContent='כפל (10 תרגילים)'; panel.appendChild(mulLabel);
+
+  const list=document.createElement('div');
+  probs.forEach((p, idx)=>{{
+    if(idx===10){{ const divLabel=document.createElement('div'); divLabel.className='section-label'; divLabel.textContent='חילוק (10 תרגילים)'; panel.appendChild(divLabel); }}
+
+    const row=document.createElement('div'); row.className='prob';
+
+    const eq=document.createElement('div'); eq.className='eq';
+    const num = idx+1;
+    eq.innerHTML = `<span class="num">(${{num}})</span> ${{p.text}}`;
+
+    const input=document.createElement('input'); input.type='number'; input.inputMode='numeric'; input.dataset.ans=p.ans; input.ariaLabel=`תשובה לשאלה ${{idx+1}}`;
+
+    row.appendChild(eq);
+    row.appendChild(input);
+    list.appendChild(row);
+    panel.appendChild(list);
+  }});
+
+  const actions=document.createElement('div'); actions.className='row-actions';
+
+  const timerLabel=document.createElement('span'); timerLabel.className='tag theme'; timerLabel.textContent='טיימר: 00:00';
+
+  const startBtn=document.createElement('button'); startBtn.className='btn'; startBtn.textContent='הפעל טיימר';
+  startBtn.addEventListener('click',()=>{{ if(interval) clearInterval(interval); interval=setInterval(()=>{{ timers[i]+=1; timerLabel.textContent='טיימר: '+fmt(timers[i]); }},1000); }});
+
+  const stopBtn=document.createElement('button'); stopBtn.className='btn'; stopBtn.textContent='עצור טיימר';
+  stopBtn.addEventListener('click',()=>{{ if(interval) clearInterval(interval); interval=null; }});
+
+  const checkAll=document.createElement('button'); checkAll.className='btn primary'; checkAll.textContent='בדוק הכול';
+  const score=document.createElement('div'); score.className='score'; score.textContent='נכון: 0/0';
+
+  checkAll.addEventListener('click',()=>{{
+    let correct=0,total=0;
+    panel.querySelectorAll('.prob').forEach(row=>{{
+      const input=row.querySelector('input');
+      const val=input.value.trim();
+      total+=1;
+      if(val!=='' && Number(val)===Number(input.dataset.ans)) correct+=1;
+    }});
+    score.textContent = `נכון: ${{correct}}/${{total}}`;
+
+    // save progress
+    const now=new Date().toLocaleString('he-IL');
+    const data=load();
+    const pct= total? Math.round(correct/total*100):0;
+    const sheep = pct===100? 2 : (pct>=80?1:0);
+    data[i] = {{day:i, time:now, correct, total, pct, seconds:timers[i], sheep}};
+    save(data);
+
+    // accumulate sheep
+    let sumSheep=0; data.forEach(d=>{{ if(d&&d.sheep) sumSheep+=d.sheep; }});
+    saveSheep(sumSheep);
+    sheepTotalEl.textContent='סה״כ 🐑: '+sumSheep;
+
+    renderTable();
+  }});
+
+  actions.appendChild(startBtn);
+  actions.appendChild(stopBtn);
+  actions.appendChild(timerLabel);
+  actions.appendChild(checkAll);
+  actions.appendChild(score);
+  panel.appendChild(actions);
+
+  panels.appendChild(panel);
+}});
+
+function activate(i){{ document.querySelectorAll('.tab-btn').forEach((b,j)=>b.classList.toggle('active', j===i)); document.querySelectorAll('.panel').forEach((p,j)=>p.classList.toggle('active', j===i)); }}
+
+function renderTable(){{
+  const tbody=document.querySelector('#progTable tbody'); tbody.innerHTML='';
+  const data=load();
+  let sumC=0,sumT=0,sumS=0,sumSec=0;
+  for(let i=0;i<7;i++){{ const d=data[i]||{{}}; const row=document.createElement('tr');
+    const pctCell = (d.pct!=null)? d.pct+'%' : '0%';
+    const secs = d.seconds||0; sumSec+=secs;
+    row.innerHTML = `<td>${{DAYS[i].title}}</td><td>${{d.time||'—'}}</td><td>${{d.correct||0}}</td><td>${{d.total||0}}</td><td>${{pctCell}}</td><td>${{String(Math.floor(secs/60)).padStart(2,'0')}}:${{String(secs%60).padStart(2,'0')}}</td><td>${{d.sheep||0}}</td>`;
+    tbody.appendChild(row);
+    sumC += d.correct||0; sumT += d.total||0; sumS += d.sheep||0;
+  }}
+  document.getElementById('sumCorrect').textContent=sumC;
+  document.getElementById('sumTotal').textContent=sumT;
+  document.getElementById('sumPct').textContent= sumT? Math.round(sumC/sumT*100)+'%' : '0%';
+  document.getElementById('sumSheep').textContent=sumS;
+  document.getElementById('sumTime').textContent = String(Math.floor(sumSec/60)).padStart(2,'0')+':'+String(sumSec%60).padStart(2,'0');
+  sheepTotalEl.textContent='סה״כ 🐑: '+(loadSheep()||0);
+}}
+
+// CSV + Copy summary
+document.getElementById('exportCsv').addEventListener('click',()=>{
+  const data=load();
+  let rows=[['יום','זמן','נכון','מתוך','אחוז','שניות','כבשים']];
+  for(let i=0;i<7;i++){ const d=data[i]||{}; rows.push([DAYS[i].title,d.time||'',d.correct||0,d.total||0,d.pct||0,d.seconds||0,d.sheep||0]); }
+  const csv = rows.map(r=>r.map(x=>`"${String(x).replaceAll('"','""')}"`).join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='אשרת_progress.csv'; a.click(); URL.revokeObjectURL(a.href);
+});
+
+document.getElementById('copySummary').addEventListener('click',()=>{
+  const data=load();
+  let text = 'אשרת – סיכום התקדמות:\n';
+  for(let i=0;i<7;i++){ const d=data[i]||{}; text += `• ${DAYS[i].title} – ${d.correct||0}/${d.total||0} (${d.pct||0}%), זמן: ${d.seconds||0} שנ׳, כבשים: ${d.sheep||0}\n`; }
+  text += `סה״כ כבשים: ${(loadSheep()||0)}`;
+  navigator.clipboard.writeText(text).then(()=>{ alert('הסיכום הועתק. אפשר להדביק בוואטסאפ.'); });
+});
+
+// init
+renderTable();
+(function openByWeekday(){ try{ const jsDay=new Date().getDay(); const idx=jsDay===0?0:(jsDay===1?1:(jsDay===2?2:(jsDay===3?3:(jsDay===4?4:(jsDay===5?5:6))))); activate(idx); }catch(e){} })();
+</script>
+</body>
+</html>
